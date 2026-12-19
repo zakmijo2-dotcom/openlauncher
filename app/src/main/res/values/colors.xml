@@ -15,6 +15,7 @@
     <color name="Black.Background">#000000</color>
 
     <color name="white">#ffffff</color>
+    <color name="transparent">#00000000</color>
     <color name="black">#000000</color>
     <color name="shade">#B0000000</color>
 
