@@ -74,7 +74,11 @@ public class SettingsActivity extends ColorActivity implements SettingsBaseFragm
                     break;
                 case Definitions.INTENT_RESTORE:
                     BackupHelper.restoreConfig(this, Utils.getFileForUri(files.get(0)).toString());
-                    System.exit(0);
+                    Setup.dataManager().open();
+                    Intent home = new Intent(this, HomeActivity.class);
+                    home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(home);
+                    finishAffinity();
                     break;
             }
         }
