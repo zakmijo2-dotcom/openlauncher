@@ -2,12 +2,11 @@ package com.benny.openlauncher.widget;
 
 import android.animation.Animator;
 import android.content.Context;
-import android.os.Build;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowInsets;
-import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.PathInterpolator;
 
 import com.benny.openlauncher.R;
 import com.benny.openlauncher.glass.GlassView;
@@ -18,6 +17,7 @@ import net.gsantner.opoc.util.Callback;
 import android.widget.FrameLayout;
 
 public class AppDrawerController extends FrameLayout {
+    private static final PathInterpolator FAST_OUT_SLOW_IN = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
     public AppDrawerPage _drawerViewPage;
     public AppDrawerGrid _drawerViewGrid;
     public int _drawerMode;
@@ -64,8 +64,9 @@ public class AppDrawerController extends FrameLayout {
         _isOpen = true;
 
         _drawerAnimationTime = Setup.appSettings().getAnimationSpeed() * 10;
+        if (_appDrawerAnimator != null) _appDrawerAnimator.cancel();
         _appDrawerAnimator = android.view.ViewAnimationUtils.createCircularReveal(getDrawer(), cx, cy, 0, Math.max(getWidth(), getHeight()));
-        _appDrawerAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
+        _appDrawerAnimator.setInterpolator(FAST_OUT_SLOW_IN);
         _appDrawerAnimator.setDuration(_drawerAnimationTime);
         _appDrawerAnimator.addListener(new Animator.AnimatorListener() {
             @Override
@@ -96,8 +97,9 @@ public class AppDrawerController extends FrameLayout {
         _isOpen = false;
 
         _drawerAnimationTime = Setup.appSettings().getAnimationSpeed() * 10;
+        if (_appDrawerAnimator != null) _appDrawerAnimator.cancel();
         _appDrawerAnimator = android.view.ViewAnimationUtils.createCircularReveal(getDrawer(), cx, cy, Math.max(getWidth(), getHeight()), 0);
-        _appDrawerAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
+        _appDrawerAnimator.setInterpolator(FAST_OUT_SLOW_IN);
         _appDrawerAnimator.setDuration(_drawerAnimationTime);
         _appDrawerAnimator.addListener(new Animator.AnimatorListener() {
             @Override
@@ -159,10 +161,7 @@ public class AppDrawerController extends FrameLayout {
 
     @Override
     public WindowInsets onApplyWindowInsets(WindowInsets insets) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
-            setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
-            return insets;
-        }
+        setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
         return insets;
     }
 }

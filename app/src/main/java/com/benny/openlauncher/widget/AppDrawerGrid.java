@@ -69,7 +69,10 @@ public class AppDrawerGrid extends FrameLayout {
         }
         _recyclerView.setAdapter(_gridDrawerAdapter);
         _recyclerView.setLayoutManager(_layoutManager);
-        _recyclerView.setDrawingCacheEnabled(true);
+        _recyclerView.setHasFixedSize(true);
+        _recyclerView.setItemAnimator(null);
+        _recyclerView.setItemViewCacheSize(24);
+        _recyclerView.getRecycledViewPool().setMaxRecycledViews(0, 32);
 
         getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
             @Override
