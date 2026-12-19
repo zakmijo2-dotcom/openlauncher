@@ -10,12 +10,12 @@ import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
-import android.os.Build;
-import android.os.Build.VERSION;
 import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
 import androidx.viewpager.widget.ViewPager;
 import androidx.drawerlayout.widget.DrawerLayout;
 import android.view.View;
@@ -192,12 +192,10 @@ public final class HomeActivity extends Activity implements OnDesktopEditListene
 
         setContentView(getLayoutInflater().inflate(R.layout.activity_home, null));
 
-        // transparent status and navigation
-        if (VERSION.SDK_INT >= 21) {
-            Window window = getWindow();
-            View decorView = window.getDecorView();
-            decorView.setSystemUiVisibility(1536);
-        }
+        // transparent status and navigation (edge-to-edge; insets handled by views)
+        Window window = getWindow();
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+        window.getDecorView().setSystemUiVisibility(1536);
 
         init();
     }
@@ -330,10 +328,11 @@ public final class HomeActivity extends Activity implements OnDesktopEditListene
             }
         };
 
-        // register all receivers
-        registerReceiver(_appUpdateReceiver, _appUpdateIntentFilter);
-        registerReceiver(_shortcutReceiver, _shortcutIntentFilter);
-        registerReceiver(_timeChangedReceiver, _timeChangedIntentFilter);
+        // register all receivers; package/time broadcasts are system broadcasts
+        // (exempt from export restrictions), INSTALL_SHORTCUT comes from other apps
+        ContextCompat.registerReceiver(this, _appUpdateReceiver, _appUpdateIntentFilter, ContextCompat.RECEIVER_NOT_EXPORTED);
+        ContextCompat.registerReceiver(this, _shortcutReceiver, _shortcutIntentFilter, ContextCompat.RECEIVER_EXPORTED);
+        ContextCompat.registerReceiver(this, _timeChangedReceiver, _timeChangedIntentFilter, ContextCompat.RECEIVER_NOT_EXPORTED);
     }
 
     public final void onStartApp(@NonNull Context context, @NonNull App app, @Nullable View view) {
@@ -343,7 +342,7 @@ public final class HomeActivity extends Activity implements OnDesktopEditListene
         }
 
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && app._userHandle != null) {
+            if (app._userHandle != null) {
                 LauncherApps launcherApps = (LauncherApps) context.getSystemService(Context.LAUNCHER_APPS_SERVICE);
                 List<LauncherActivityInfo> activities = launcherApps.getActivityList(app.getPackageName(), app._userHandle);
                 for (int intent = 0; intent < activities.size(); intent++) {
@@ -370,21 +369,16 @@ public final class HomeActivity extends Activity implements OnDesktopEditListene
             return null;
         }
 
-        ActivityOptions options = null;
-        if (VERSION.SDK_INT >= 23) {
-            int left = 0;
-            int top = 0;
-            int width = view.getMeasuredWidth();
-            int height = view.getMeasuredHeight();
-            if (view instanceof AppItemView) {
-                width = (int) ((AppItemView) view).getIconSize();
-                left = (int) ((AppItemView) view).getDrawIconLeft();
-                top = (int) ((AppItemView) view).getDrawIconTop();
-            }
-            options = ActivityOptions.makeClipRevealAnimation(view, left, top, width, height);
-        } else if (VERSION.SDK_INT < 21) {
-            options = ActivityOptions.makeScaleUpAnimation(view, 0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
+        int left = 0;
+        int top = 0;
+        int width = view.getMeasuredWidth();
+        int height = view.getMeasuredHeight();
+        if (view instanceof AppItemView) {
+            width = (int) ((AppItemView) view).getIconSize();
+            left = (int) ((AppItemView) view).getDrawIconLeft();
+            top = (int) ((AppItemView) view).getDrawIconTop();
         }
+        ActivityOptions options = ActivityOptions.makeClipRevealAnimation(view, left, top, width, height);
 
         if (options != null) {
             bundle = options.toBundle();
