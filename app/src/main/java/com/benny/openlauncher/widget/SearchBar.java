@@ -2,7 +2,6 @@ package com.benny.openlauncher.widget;
 
 import android.content.Context;
 import android.graphics.Color;
-import android.os.Build;
 import androidx.annotation.AttrRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -355,6 +354,7 @@ public class SearchBar extends FrameLayout {
         _searchRecycler.setAdapter(_adapter);
         _searchRecycler.setClipToPadding(false);
         _searchRecycler.setHasFixedSize(true);
+        _searchRecycler.setItemViewCacheSize(20);
         updateRecyclerViewLayoutManager();
     }
 
@@ -384,11 +384,8 @@ public class SearchBar extends FrameLayout {
 
     @Override
     public WindowInsets onApplyWindowInsets(WindowInsets insets) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
-            bottomInset = insets.getSystemWindowInsetBottom();
-            setPadding(0, insets.getSystemWindowInsetTop(), 0, 0);
-            return insets;
-        }
+        bottomInset = insets.getSystemWindowInsetBottom();
+        setPadding(0, insets.getSystemWindowInsetTop(), 0, 0);
         return insets;
     }
 
