@@ -16,8 +16,8 @@ import android.graphics.Canvas;
 import android.graphics.Point;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
-import android.os.Build;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Process;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -27,7 +27,7 @@ import android.util.Log;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewPropertyAnimator;
-import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.PathInterpolator;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Toast;
 
@@ -40,6 +40,9 @@ import java.io.FileOutputStream;
 import java.util.List;
 
 public class Tool {
+    // Material fast-out-slow-in
+    private static final PathInterpolator FAST_OUT_SLOW_IN = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
+
     public static void hideKeyboard(Context context, View view) {
         InputMethodManager inputMethodManager = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
         if (inputMethodManager == null) return;
@@ -58,10 +61,8 @@ public class Tool {
             // some manufacturers do not vibrate on long press
             // might as well make this a fallback method
             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createOneShot(50, 160));
         } else {
-            vibrator.vibrate(50);
+            vibrator.vibrate(VibrationEffect.createOneShot(18, VibrationEffect.DEFAULT_AMPLITUDE));
         }
     }
 
@@ -69,7 +70,7 @@ public class Tool {
         if (views == null) return;
         for (View view : views) {
             if (view == null) continue;
-            view.animate().alpha(1).setDuration(duration).setInterpolator(new AccelerateDecelerateInterpolator()).withStartAction(new Runnable() {
+            view.animate().alpha(1).setDuration(duration).setInterpolator(FAST_OUT_SLOW_IN).withLayer().withStartAction(new Runnable() {
                 @Override
                 public void run() {
                     view.setVisibility(View.VISIBLE);
@@ -82,7 +83,7 @@ public class Tool {
         if (views == null) return;
         for (final View view : views) {
             if (view == null) continue;
-            view.animate().alpha(0).setDuration(duration).setInterpolator(new AccelerateDecelerateInterpolator()).withEndAction(new Runnable() {
+            view.animate().alpha(0).setDuration(duration).setInterpolator(FAST_OUT_SLOW_IN).withLayer().withEndAction(new Runnable() {
                 @Override
                 public void run() {
                     view.setVisibility(View.INVISIBLE);
@@ -95,7 +96,7 @@ public class Tool {
         if (views == null) return;
         for (final View view : views) {
             if (view == null) continue;
-            view.animate().alpha(0).setDuration(duration).setInterpolator(new AccelerateDecelerateInterpolator()).withEndAction(new Runnable() {
+            view.animate().alpha(0).setDuration(duration).setInterpolator(FAST_OUT_SLOW_IN).withLayer().withEndAction(new Runnable() {
                 @Override
                 public void run() {
                     view.setVisibility(View.GONE);
@@ -106,14 +107,14 @@ public class Tool {
 
     public static void createScaleInScaleOutAnim(final View view, final Runnable action) {
         final int animTime = Setup.appSettings().getAnimationSpeed() * 4;
-        ViewPropertyAnimator animateScaleIn = view.animate().scaleX(0.85f).scaleY(0.85f).setDuration(animTime);
-        animateScaleIn.setInterpolator(new AccelerateDecelerateInterpolator());
-        new Handler().postDelayed(new Runnable() {
+        ViewPropertyAnimator animateScaleIn = view.animate().scaleX(0.85f).scaleY(0.85f).setDuration(animTime).withLayer();
+        animateScaleIn.setInterpolator(FAST_OUT_SLOW_IN);
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override
             public void run() {
-                ViewPropertyAnimator animateScaleOut = view.animate().scaleX(1.0f).scaleY(1.0f).setDuration(animTime);
-                animateScaleOut.setInterpolator(new AccelerateDecelerateInterpolator());
-                new Handler().postDelayed(new Runnable() {
+                ViewPropertyAnimator animateScaleOut = view.animate().scaleX(1.0f).scaleY(1.0f).setDuration(animTime).withLayer();
+                animateScaleOut.setInterpolator(FAST_OUT_SLOW_IN);
+                new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
                     public final void run() {
                         action.run();
                     }
@@ -266,16 +267,14 @@ public class Tool {
     @Nullable
     public static List<ShortcutInfo> getShortcutInfo(@NonNull Context context, @NonNull String packageName) {
         List<ShortcutInfo> shortcutInfo = null;
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N_MR1) {
-            LauncherApps launcherApps = (LauncherApps) context.getSystemService(Context.LAUNCHER_APPS_SERVICE);
-            LauncherApps.ShortcutQuery shortcutQuery = new LauncherApps.ShortcutQuery();
-            shortcutQuery.setQueryFlags(FLAG_MATCH_DYNAMIC | FLAG_MATCH_MANIFEST | FLAG_MATCH_PINNED);
-            shortcutQuery.setPackage(packageName);
-            try {
-                shortcutInfo = launcherApps.getShortcuts(shortcutQuery, Process.myUserHandle());
-            } catch (SecurityException e) {
-                Log.w(Tool.class.getSimpleName(), "Can't get shortcuts info. App is not set as default launcher");
-            }
+        LauncherApps launcherApps = (LauncherApps) context.getSystemService(Context.LAUNCHER_APPS_SERVICE);
+        LauncherApps.ShortcutQuery shortcutQuery = new LauncherApps.ShortcutQuery();
+        shortcutQuery.setQueryFlags(FLAG_MATCH_DYNAMIC | FLAG_MATCH_MANIFEST | FLAG_MATCH_PINNED);
+        shortcutQuery.setPackage(packageName);
+        try {
+            shortcutInfo = launcherApps.getShortcuts(shortcutQuery, Process.myUserHandle());
+        } catch (SecurityException e) {
+            Log.w(Tool.class.getSimpleName(), "Can't get shortcuts info. App is not set as default launcher");
         }
         return shortcutInfo;
     }
