@@ -2,7 +2,17 @@ package com.benny.openlauncher.activity;
 
 import android.app.Activity;
 import android.app.ActivityOptions;
+import android.app.WallpaperManager;
 import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
+import android.net.Uri;
+import android.provider.MediaStore;
+import android.provider.Settings;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -194,7 +204,10 @@ public final class HomeActivity extends Activity implements OnDesktopEditListene
 
         // transparent status and navigation (edge-to-edge; insets handled by views)
         Window window = getWindow();
+        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
+        window.setBackgroundDrawableResource(android.R.color.transparent);
         WindowCompat.setDecorFitsSystemWindows(window, false);
+        applyWallpaperFallback();
         window.getDecorView().setSystemUiVisibility(1536);
 
         init();
@@ -221,10 +234,8 @@ public final class HomeActivity extends Activity implements OnDesktopEditListene
         if (Setup.appSettings().getAppFirstLaunch()) {
             Setup.appSettings().setAppFirstLaunch(false);
             Setup.appSettings().setAppShowIntro(false);
-            Item appDrawerBtnItem = Item.newActionItem(8);
-            appDrawerBtnItem._x = 2;
-            _db.saveItem(appDrawerBtnItem, 0, ItemPosition.Dock);
         }
+        seedDefaultsIfEmpty();
         Setup.appLoader().addUpdateListener(new AppUpdateListener() {
             @Override
             public boolean onAppUpdated(List<App> it) {
@@ -242,6 +253,93 @@ public final class HomeActivity extends Activity implements OnDesktopEditListene
             }
         });
         AppManager.getInstance(this).init();
+    }
+
+
+    /** Show system wallpaper; fall back to built-in Liquid gradient if unavailable/near-black. */
+    private void applyWallpaperFallback() {
+        View bg = findViewById(R.id.gradient_bg);
+        if (bg == null) return;
+        boolean fallback = true;
+        try {
+            Drawable wp = WallpaperManager.getInstance(this).getDrawable();
+            if (wp instanceof BitmapDrawable) {
+                Bitmap bmp = ((BitmapDrawable) wp).getBitmap();
+                if (bmp != null && bmp.getWidth() > 4 && bmp.getHeight() > 4) {
+                    long sum = 0; int n = 0;
+                    for (int i = 1; i <= 3; i++) for (int j = 1; j <= 3; j++) {
+                        int c = bmp.getPixel(bmp.getWidth() * i / 4, bmp.getHeight() * j / 4);
+                        sum += (Color.red(c) + Color.green(c) + Color.blue(c)) / 3; n++;
+                    }
+                    fallback = n == 0 || (sum / n) < 18;
+                }
+            } else if (wp != null) {
+                fallback = false;
+            }
+        } catch (Exception ignored) { fallback = true; }
+        bg.setVisibility(fallback ? View.VISIBLE : View.GONE);
+    }
+
+    private Item resolveAppItem(Intent intent) {
+        try {
+            ResolveInfo info = getPackageManager().resolveActivity(intent, 0);
+            if (info == null || info.activityInfo == null) return null;
+            if (info.activityInfo.packageName.equals(getPackageName())) return null;
+            if (info.activityInfo.packageName.equals("android")) return null;
+            return Item.newAppItem(new App(getPackageManager(), info, null));
+        } catch (Exception e) { return null; }
+    }
+
+    /** Seed a professional first-run home: dock + desktop apps, only when empty (once). */
+    private void seedDefaultsIfEmpty() {
+        android.content.SharedPreferences prefs = getSharedPreferences("app", Context.MODE_PRIVATE);
+        if (prefs.getBoolean("seeded_v2", false)) return;
+        try {
+            boolean desktopEmpty = true;
+            for (List<Item> page : _db.getDesktop()) if (!page.isEmpty()) desktopEmpty = false;
+            boolean dockEmpty = _db.getDock().size() <= 1;
+            if (!desktopEmpty && !dockEmpty) { prefs.edit().putBoolean("seeded_v2", true).apply(); return; }
+
+            Intent[] dockIntents = {
+                new Intent(Intent.ACTION_DIAL),
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING),
+                null, // drawer button centre
+                new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")),
+                new Intent(MediaStore.ACTION_IMAGE_CAPTURE),
+            };
+            if (dockEmpty) {
+                // clear lone drawer button to avoid duplicates
+                for (Item it : _db.getDock()) _db.deleteItem(it, false);
+                for (int x = 0; x < dockIntents.length; x++) {
+                    Item item = dockIntents[x] == null ? Item.newActionItem(8) : resolveAppItem(dockIntents[x]);
+                    if (item == null) item = Item.newActionItem(8);
+                    item._x = x; item._y = 0;
+                    _db.saveItem(item, 0, ItemPosition.Dock);
+                }
+            }
+            if (desktopEmpty) {
+                Intent[] deskIntents = {
+                    new Intent(Settings.ACTION_SETTINGS),
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_GALLERY),
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_EMAIL),
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MAPS),
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR),
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC),
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_FILES),
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER),
+                };
+                int cols = Math.max(4, Setup.appSettings().getDesktopColumnCount());
+                int placed = 0;
+                for (Intent in : deskIntents) {
+                    Item item = resolveAppItem(in);
+                    if (item == null) continue;
+                    item._x = placed % cols; item._y = placed / cols;
+                    _db.saveItem(item, 0, ItemPosition.Desktop);
+                    placed++;
+                }
+            }
+            prefs.edit().putBoolean("seeded_v2", true).apply();
+        } catch (Exception ignored) { }
     }
 
     protected void initViews() {

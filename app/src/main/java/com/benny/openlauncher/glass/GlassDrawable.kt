@@ -68,7 +68,7 @@ class GlassDrawable : Drawable {
         fill.shader = LinearGradient(
             0f, top, 0f, bottom,
             Color.argb(alpha, 255, 255, 255),
-            Color.argb(max(0, alpha - 40), 210, 225, 245),
+            Color.argb(max(0, alpha - 20), 170, 205, 255),
             Shader.TileMode.CLAMP,
         )
         sheen.shader = LinearGradient(
